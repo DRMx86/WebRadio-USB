@@ -1,0 +1,90 @@
+name: Web Radio JBL Remote N8R2 - Build
+
+# Firmware build for the web radio -> USB DAC project with speaker-button
+# remote control (JBL volume / play-pause / double-click next station).
+# Separate from the other workflows: own name, own concurrency group, own
+# artifact and own merged-bin file name.
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: webradio-jbl-remote-n8r2-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CHIP: esp32s3
+  APP_BIN: webradio-usb-audio-n8r2.bin
+
+jobs:
+  build:
+    name: Build web radio + JBL remote firmware (esp32s3 N8R2)
+    runs-on: ubuntu-latest
+    container:
+      image: espressif/idf:v5.5.2
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set firmware name
+        id: meta
+        shell: bash
+        run: |
+          VERSION="$(tr -d '[:space:]' < version.txt 2>/dev/null || echo dev)"
+          SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          NAME="webradio-jbl-remote-n8r2-v${VERSION}-${SHA}"
+          echo "name=${NAME}" >> "$GITHUB_OUTPUT"
+          echo ">> firmware name: ${NAME}"
+
+      - name: Build with idf.py
+        shell: bash
+        run: |
+          git config --global --add safe.directory '*'
+          . "$IDF_PATH/export.sh"
+          export IDF_TARGET=${CHIP}
+          # Keep the pinned versions from the committed dependencies.lock.
+          export IDF_COMPONENT_CHECK_NEW_VERSION=0
+          if [ -f sdkconfig ]; then echo ">> using committed sdkconfig"; else echo ">> no sdkconfig, using defaults"; fi
+          idf.py build
+          echo ">> Settings used by this build:"
+          grep -nE "^CONFIG_(RADIO_|WIFI_|OUTPUT_SAMPLE|USB_AUDIO_)" sdkconfig || true
+          ls -la build/*.bin
+
+      - name: Merge into one flashable image (0x0)
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          mkdir -p firmware
+          cd build
+          # flash_args holds the flash settings and every image offset.
+          python -m esptool --chip "${CHIP}" merge_bin --format raw \
+            -o "../firmware/${{ steps.meta.outputs.name }}-merged.bin" \
+            @flash_args
+          cd ..
+          ls -la firmware
+
+      - name: Collect firmware
+        shell: bash
+        run: |
+          cp "build/${APP_BIN}" "firmware/${{ steps.meta.outputs.name }}-app.bin"
+          for f in sdkconfig dependencies.lock; do
+            if [ -f "$f" ]; then cp "$f" firmware/; else echo "missing: $f"; fi
+          done
+          {
+            echo "Flash the merged image at 0x0:"
+            echo "python -m esptool --chip ${CHIP} -p <PORT> -b 460800 write_flash 0x0 ${{ steps.meta.outputs.name }}-merged.bin"
+          } > firmware/FLASH.txt
+          ls -la firmware
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.meta.outputs.name }}
+          path: firmware/
+          if-no-files-found: error
