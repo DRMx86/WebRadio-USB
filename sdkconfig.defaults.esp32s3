@@ -1,0 +1,17 @@
+# ESP32-S3 target defaults - ESP32-S3 DevKitC-1 style board, N8R2 module (8MB flash, 2MB quad PSRAM)
+CONFIG_BOARD_ESP32S3_GENERIC=y
+CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
+CONFIG_ESPTOOLPY_FLASHSIZE="8MB"
+CONFIG_SPIRAM_MODE_QUAD=y
+
+# USB DAC output (ESP32-S3 is the USB host; UAC 1.0 and 2.0 dongles).
+# Radio streams at other rates (usually 44.1 kHz) are resampled to this rate.
+CONFIG_OUTPUT_SAMPLE_RATE_HZ=48000
+# GPIO that enables 5 V on the USB host VBUS, -1 if the board powers it itself.
+CONFIG_USB_HOST_VBUS_EN_GPIO=-1
+
+# Wi-Fi is set up from the web page (open the "WebRadio" network on first boot);
+# credentials are stored in the device's flash, not in this file.
+
+# USB host owns the native USB port: no log mirror to USB-Serial/JTAG (console on UART0)
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y

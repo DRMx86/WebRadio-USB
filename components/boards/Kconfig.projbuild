@@ -1,0 +1,11 @@
+menu "Board Configuration"
+    # Pin options for this firmware (USB VBUS enable, next-station button) are
+    # in the "Web Radio to USB DAC Audio" menu.
+    config BOARD_ESP32S3_GENERIC
+        bool "ESP32-S3 DevKitC-1 style board (N8R2: 8 MB flash, 2 MB quad PSRAM)"
+        depends on IDF_TARGET_ESP32S3
+        default y
+        help
+            Board profile for an ESP32-S3-WROOM-1-N8R2 dev board with a UART
+            port and a native USB port.
+endmenu
