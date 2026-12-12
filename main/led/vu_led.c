@@ -60,11 +60,19 @@ vu_led_config_t vu_led_config_from_kconfig(void) {
 #else
       .mode = VU_LED_MODE_GRADIENT,
 #endif
-#ifdef CONFIG_VU_LED_PALETTE_TWO_COLOR
+#if defined(CONFIG_VU_LED_PALETTE_TWO_COLOR)
       .palette = VU_LED_PALETTE_TWO_COLOR,
-#else
+#elif defined(CONFIG_VU_LED_PALETTE_RAINBOW)
       .palette = VU_LED_PALETTE_RAINBOW,
+#else
+      .palette = VU_LED_PALETTE_COOL,
 #endif
+#ifdef CONFIG_VU_LED_AUTO_RANGE
+      .auto_range = true,
+#else
+      .auto_range = false,
+#endif
+      .span_db = (float)CONFIG_VU_LED_AUTO_SPAN_DB,
 #ifdef CONFIG_VU_LED_REVERSE
       .reverse = true,
 #else
@@ -83,7 +91,7 @@ vu_led_config_t vu_led_config_from_kconfig(void) {
 }
 
 static bool valid(const vu_led_config_t *c) {
-  return c && c->update_hz >= 5 && c->update_hz <= 60 &&
+  return c && c->update_hz >= 5 && c->update_hz <= 50 && c->span_db >= 3 &&
          c->ceil_db > c->floor_db && c->ceil_db <= 0 && c->fall_db > 0 &&
          c->blink_ms >= 50;
 }
@@ -123,6 +131,8 @@ static uint32_t lerp_rgb(uint32_t a, uint32_t b, float t) {
 static uint32_t palette(const vu_led_config_t *c, float t) {
   if (c->palette == VU_LED_PALETTE_TWO_COLOR)
     return lerp_rgb(c->color_low, c->color_high, t);
+  if (c->palette == VU_LED_PALETTE_COOL)
+    return hue_rgb(260.0f - 160.0f * t); /* violet .. blue .. cyan .. green */
   return hue_rgb(240.0f * (1.0f - t));
 }
 
@@ -159,7 +169,8 @@ static void draw_meter(const vu_led_config_t *c, float t) {
       put(c, i, palette(c, ((float)pos + 0.5f) / (float)s_n), f);
     }
   } else { /* gradient (also bar with 1 LED) */
-    fill(c, palette(c, t), t * t);
+    /* A little glow at the bottom so a quiet passage is not "off". */
+    fill(c, palette(c, t), 0.05f + 0.95f * t * t);
   }
 }
 
@@ -183,6 +194,7 @@ static void boot_test(const vu_led_config_t *c) {
 static void vu_task(void *arg) {
   (void)arg;
   double shown = -INFINITY;
+  double ref = -INFINITY; /* auto range: recent peak level */
   for (;;) {
     vu_led_config_t c;
     portENTER_CRITICAL(&s_mux);
@@ -193,6 +205,9 @@ static void vu_task(void *arg) {
     vTaskDelay(period ? period : 1);
 
     vu_led_state_t st = s_state;
+    if (st != VU_LED_PLAYING) {
+      ref = -INFINITY;
+    }
     if (st == VU_LED_IDLE) {
       shown = -INFINITY;
       fill(&c, c.color_idle, 1.0f);
@@ -254,7 +269,29 @@ static void vu_task(void *arg) {
                        : -INFINITY;
     double held = shown - c.fall_db;
     shown = level > held ? level : held;
-    float t = (float)((shown - c.floor_db) / (c.ceil_db - c.floor_db));
+
+    double lo = c.floor_db;
+    double hi = c.ceil_db;
+    if (c.auto_range) {
+      /* Follow the recent peak: up at once, down about 3 dB per second, so
+       * the meter always spans span_db below the peak.  Radio is compressed
+       * to a few dB; without this the colour would hardly ever change. */
+      double decay = 3.0 / (double)c.update_hz;
+      if (!(ref > shown - decay)) {
+        ref = shown;
+      } else {
+        ref -= decay;
+      }
+      if (ref < c.floor_db + 6.0) {
+        ref = c.floor_db + 6.0; /* quiet or silent: do not amplify noise */
+      }
+      hi = ref;
+      lo = ref - c.span_db;
+      if (lo < c.floor_db) {
+        lo = c.floor_db;
+      }
+    }
+    float t = (float)((shown - lo) / (hi - lo));
     t = !(t > 0.0f) ? 0.0f : (t > 1.0f ? 1.0f : t);
     draw_meter(&c, t);
     flush();

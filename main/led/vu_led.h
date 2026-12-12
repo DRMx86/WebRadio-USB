@@ -27,6 +27,8 @@ typedef enum {
 } vu_led_mode_t;
 
 typedef enum {
+  VU_LED_PALETTE_COOL,      /* violet (quiet) -> blue -> cyan -> green (loud);
+                               never red/amber, those mean paused/connecting */
   VU_LED_PALETTE_RAINBOW,   /* blue (quiet) -> green -> red (loud) */
   VU_LED_PALETTE_TWO_COLOR, /* colour_low -> colour_high, blended */
 } vu_led_palette_t;
@@ -46,7 +48,9 @@ typedef struct {
   uint8_t update_hz;  /* 5-60 meter refresh */
   float floor_db;     /* level shown as dark, e.g. -45 */
   float ceil_db;      /* level shown as full scale, e.g. -6 */
-  float fall_db;      /* max meter fall per update, e.g. 1.5 */
+  float fall_db;      /* max meter fall per update, e.g. 1.0 */
+  bool auto_range;    /* scale to the recent peak: shows the beat on radio */
+  float span_db;      /* auto range: dB below the recent peak shown as dark */
   uint16_t blink_ms;  /* VU_LED_WIFI_SETUP blink half-period */
   vu_led_mode_t mode;
   vu_led_palette_t palette;
@@ -68,10 +72,12 @@ typedef struct {
       .order = VU_LED_ORDER_GRB,         \
       .boot_test = true,                 \
       .brightness = 96,                  \
-      .update_hz = 30,                   \
+      .update_hz = 50,                   \
       .floor_db = -45.0f,                \
       .ceil_db = -6.0f,                  \
-      .fall_db = 1.5f,                   \
+      .fall_db = 1.0f,                   \
+      .auto_range = true,                \
+      .span_db = 10.0f,                  \
       .blink_ms = 400,                   \
       .mode = VU_LED_MODE_GRADIENT,      \
       .palette = VU_LED_PALETTE_RAINBOW, \

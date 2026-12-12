@@ -242,8 +242,8 @@ menu "Status LED / VU meter (WS2812B)"
 
     config VU_LED_UPDATE_HZ
         int "Meter refresh rate (Hz)"
-        default 30
-        range 5 60
+        default 50
+        range 5 50
 
     config VU_LED_FLOOR_DB
         int "Meter floor (dB, level shown as dark)"
@@ -260,10 +260,10 @@ menu "Status LED / VU meter (WS2812B)"
 
     config VU_LED_FALL_DB_X10
         int "Meter fall speed (tenths of dB per update)"
-        default 15
+        default 10
         range 1 200
         help
-            15 = 1.5 dB per update. Bigger = faster fall.
+            10 = 1.0 dB per update (50 dB/s at 50 Hz). Bigger = faster fall.
 
     choice VU_LED_MODE
         prompt "Mode while playing"
@@ -278,9 +278,26 @@ menu "Status LED / VU meter (WS2812B)"
             bool "Off"
     endchoice
 
+    config VU_LED_AUTO_RANGE
+        bool "Auto range (scale the meter to the recent peak)"
+        default y
+        help
+            Radio is compressed, so its level moves by only a few dB and a
+            fixed scale looks almost constant. Auto range follows the recent
+            peak, so the LED pulses with the music.
+
+    config VU_LED_AUTO_SPAN_DB
+        int "Auto range: dB below the peak that show as dark"
+        default 10
+        range 3 40
+        help
+            Smaller = more contrast (the LED pulses harder).
+
     choice VU_LED_PALETTE
         prompt "Meter palette"
         default VU_LED_PALETTE_RAINBOW
+        config VU_LED_PALETTE_COOL
+            bool "Cool (violet -> blue -> cyan -> green; no red/amber)"
         config VU_LED_PALETTE_RAINBOW
             bool "Rainbow (blue -> green -> red)"
         config VU_LED_PALETTE_TWO_COLOR
