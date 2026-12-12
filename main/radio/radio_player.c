@@ -26,6 +26,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/stream_buffer.h"
 #include "freertos/task.h"
+#include "led_status.h"
 #include "stations.h"
 #include "wifi_manager.h"
 #include <stdlib.h>
@@ -572,6 +573,7 @@ static bool write_paced(const dec_state_t *d, const int16_t *pcm,
     audio_output_get_stats(&st);
     if (!st.connected) {
       /* No DAC: discard at real-time speed so the stream stays live. */
+      led_status_feed(pcm, frames);
       TickType_t t = pdMS_TO_TICKS((uint64_t)frames * 1000 / OUT_RATE);
       vTaskDelay(t ? t : 1);
       return true;
@@ -584,6 +586,7 @@ static bool write_paced(const dec_state_t *d, const int16_t *pcm,
     }
     size_t n = frames < free_frames ? frames : free_frames;
     n = audio_output_write(pcm, n);
+    led_status_feed(pcm, n); /* level before the volume, so it never "dies" */
     pcm += n * 2;
     frames -= n;
   }

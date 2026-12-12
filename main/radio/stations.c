@@ -4,7 +4,6 @@
  * a station has been chosen; the chosen one is remembered across reboots. */
 const radio_station_t g_stations[] = {
     {"Asia Dream Radio (Japan Hits)", "https://quincy.torontocast.com:2020/;"},
-    {"Hebigat Radio [FLAC]", "https://radio.hebigat.com/stream.flac"},
     {"Hebigat Radio [MP3]", "https://radio.hebigat.com/stream.mp3"},
     {"HotHitz (80's Hits)", "http://216.245.210.78:9900/stream"},
     {"J-Rock PowerPlay", "https://kathy.torontocast.com:3340/;"},

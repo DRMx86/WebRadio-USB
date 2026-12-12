@@ -134,8 +134,8 @@ static volatile uint32_t s_xfer_done = 0, s_xfer_err = 0, s_pkt_err = 0;
 
 typedef struct {
   uint8_t iface;
-  uint8_t ep;       /* interrupt IN endpoint, 0 = none */
-  uint16_t mps;     /* its max packet size */
+  uint8_t ep;        /* interrupt IN endpoint, 0 = none */
+  uint16_t mps;      /* its max packet size */
   uint16_t desc_len; /* report descriptor length (from the HID descriptor) */
   bool claimed;
   bool have_map; /* the descriptor has Consumer Control keys */

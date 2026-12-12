@@ -36,6 +36,11 @@ main/
 │   ├── wifi_manager.c/.h     # saved network -> else setup AP "WebRadio" + captive portal; NVS creds; HTTP API (/api/status, networks, connect, forget, volume)
 │   ├── captive_dns.c/.h      # answers every A query with the AP address (captive portal)
 │   └── portal.html           # the single-file dark setup/volume page, embedded via EMBED_FILES
+├── led/
+│   ├── led_status.c/.h       # status LED glue: amber = connecting, red = paused/stopped, meter = playing; level fed from radio_player write_paced()
+│   └── vu_led.c/.h           # WS2812/SK6812 driver + level meter (espressif/led_strip, RMT); 1..256 LEDs, gradient or bar mode
+├── remote/
+│   └── remote_control.c/.h   # speaker buttons (USB HID media keys) -> volume / pause / double-click next station
 ├── radio/
 │   ├── stations.c/.h         # station table (add stations here; first entry plays at boot)
 │   └── radio_player.c/.h     # net task (HTTP(S) + ICY metadata) -> byte buffer -> decoder task -> USB output
@@ -67,6 +72,9 @@ components/
 - **Component structure**: Each component has its own `CMakeLists.txt` with `idf_component_register()`.
 - **Project name**: the CMake project is `webradio-usb-audio-n8r2`, so the app binary is `build/webradio-usb-audio-n8r2.bin` (used by the workflow and `merge-webradio-usb-audio-n8r2.bat`).
 - **N8R2 pins**: GPIO19/20 USB, GPIO43/44 UART0 log, GPIO22-32 missing/flash/PSRAM. `main.c` has `#error` guards for the button and VBUS GPIO options.
+
+- **Status LED**: `CONFIG_VU_LED_*` (menuconfig "Status LED / VU meter"), default 1 WS2812B on GPIO38. `led_status_task` polls the player every 100 ms (`is_paused` -> red, `streaming` -> meter, else amber); the meter shows amber until the first audio arrives and again after 500 ms without audio. The level is taken before the volume gain, so a low volume does not darken it. More LEDs: set `VU_LED_NUM_LEDS` and `VU_LED_MODE_BAR`.
+- **HID remote**: the USB host driver parses the speaker's HID report descriptor (`hid_media_keys.c`, Consumer page 0x0C) and `remote_control.c` maps the keys (volume +/-, play/pause, double click = next station).
 
 ## Code Quality
 

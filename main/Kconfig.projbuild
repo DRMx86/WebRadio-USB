@@ -191,3 +191,122 @@ menu "Web Radio to USB DAC Audio"
             ESP32-S3 (hardware FPU): 28 recommended.
 
 endmenu
+
+menu "Status LED / VU meter (WS2812B)"
+
+    config VU_LED_ENABLE
+        bool "Enable the status LED / VU meter"
+        default y
+        help
+            amber = connecting / buffering, red = paused or stopped,
+            level meter while playing.
+
+
+    config VU_LED_GPIO
+        int "LED data GPIO"
+        default 38
+        range 0 48
+        help
+            GPIO 38 is free on the ESP32-S3 N8R2 (quad PSRAM). Do not use
+            GPIO19/20 (USB), GPIO43/44 (serial log) or GPIO22-32.
+
+    config VU_LED_NUM_LEDS
+        int "Number of LEDs"
+        default 1
+        range 1 256
+
+    choice VU_LED_MODEL
+        prompt "LED chip"
+        default VU_LED_MODEL_WS2812
+        config VU_LED_MODEL_WS2812
+            bool "WS2812 / WS2812B / NeoPixel"
+        config VU_LED_MODEL_SK6812
+            bool "SK6812 (RGB)"
+    endchoice
+
+    choice VU_LED_ORDER
+        prompt "Colour order"
+        default VU_LED_ORDER_GRB
+        help
+            If red and green look swapped, change this.
+        config VU_LED_ORDER_GRB
+            bool "GRB (most WS2812)"
+        config VU_LED_ORDER_RGB
+            bool "RGB"
+    endchoice
+
+    config VU_LED_BRIGHTNESS
+        int "Max brightness (0-255)"
+        default 96
+        range 0 255
+
+    config VU_LED_UPDATE_HZ
+        int "Meter refresh rate (Hz)"
+        default 30
+        range 5 60
+
+    config VU_LED_FLOOR_DB
+        int "Meter floor (dB, level shown as dark)"
+        default -50
+        range -90 -10
+
+    config VU_LED_FALL_DB_X10
+        int "Meter fall speed (tenths of dB per update)"
+        default 15
+        range 1 200
+        help
+            15 = 1.5 dB per update. Bigger = faster fall.
+
+    choice VU_LED_MODE
+        prompt "Mode while playing"
+        default VU_LED_MODE_GRADIENT
+        config VU_LED_MODE_GRADIENT
+            bool "Gradient: all LEDs one colour that follows the level"
+        config VU_LED_MODE_BAR
+            bool "Bar graph across the LEDs"
+        config VU_LED_MODE_STEADY
+            bool "Steady colour"
+        config VU_LED_MODE_OFF
+            bool "Off"
+    endchoice
+
+    choice VU_LED_PALETTE
+        prompt "Meter palette"
+        default VU_LED_PALETTE_RAINBOW
+        config VU_LED_PALETTE_RAINBOW
+            bool "Rainbow (blue -> green -> red)"
+        config VU_LED_PALETTE_TWO_COLOR
+            bool "Two colours (low -> high)"
+    endchoice
+
+    config VU_LED_REVERSE
+        bool "Reverse bar direction"
+        default n
+
+    config VU_LED_COLOR_IDLE
+        hex "Idle colour (0xRRGGBB, 0 = off)"
+        default 0x000000
+
+    config VU_LED_COLOR_CONNECTING
+        hex "Connecting / buffering colour (0xRRGGBB, amber)"
+        default 0xFFA000
+        help
+            Also shown while playing when no audio has arrived for 500 ms.
+
+    config VU_LED_COLOR_PAUSED
+        hex "Paused / stopped colour (0xRRGGBB, red)"
+        default 0xFF0000
+
+    config VU_LED_COLOR_PLAYING
+        hex "Steady playing colour (0xRRGGBB, steady mode)"
+        default 0x006010
+
+    config VU_LED_COLOR_LOW
+        hex "Two-colour palette: quiet colour (0xRRGGBB)"
+        default 0x00FF00
+
+    config VU_LED_COLOR_HIGH
+        hex "Two-colour palette: loud colour (0xRRGGBB)"
+        default 0xFF0000
+
+endmenu

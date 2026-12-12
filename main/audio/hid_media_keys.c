@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#define PAGE_CONSUMER 0x0C
+#define PAGE_CONSUMER  0x0C
 #define MAX_REPORT_IDS 8
 
 static hid_key_t usage_to_key(uint16_t usage, bool *ok) {
@@ -105,7 +105,7 @@ bool hid_map_parse(hid_map_t *map, const uint8_t *d, size_t len) {
     }
     i += size;
 
-    if (type == 0) { /* main */
+    if (type == 0) {    /* main */
       if (tag == 0x8) { /* Input */
         uint32_t *bitpos = pos_for(pos, &n_pos, rid);
         if (bitpos) {
@@ -118,9 +118,8 @@ bool hid_map_parse(hid_map_t *map, const uint8_t *d, size_t len) {
           } else if (n_usages > 0) {
             consumer = (usages[0] >> 16) == PAGE_CONSUMER;
           }
-          if (!constant && consumer && rsize > 0 && rsize <= 32 &&
-              rcount > 0 && *bitpos <= 0xFFFFu &&
-              map->n_fields < HID_MAP_MAX_FIELDS) {
+          if (!constant && consumer && rsize > 0 && rsize <= 32 && rcount > 0 &&
+              *bitpos <= 0xFFFFu && map->n_fields < HID_MAP_MAX_FIELDS) {
             hid_field_t *f = &map->fields[map->n_fields++];
             f->report_id = rid;
             f->array = !variable;

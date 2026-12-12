@@ -7,12 +7,15 @@ set(SRC_FILES
     "audio/audio_output_usb_host.c"
     "audio/audio_resample.c"
     "audio/hid_media_keys.c"
+    "led/led_status.c"
+    "led/vu_led.c"
     "remote/remote_control.c"
 )
 
 set(INC_DIRS
     "."
     "audio"
+    "led"
     "net"
     "radio"
     "remote"
@@ -21,6 +24,7 @@ set(INC_DIRS
 set(DEPS
     driver
     esp_driver_gpio
+    esp_driver_rmt
     esp_timer
     esp_wifi
     esp_netif
@@ -35,6 +39,7 @@ set(DEPS
     audio-resampler
     usb
     espressif__esp_audio_codec
+    espressif__led_strip
 )
 
 idf_component_register(

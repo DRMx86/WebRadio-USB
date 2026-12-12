@@ -10,10 +10,10 @@
 
 #define TAG "remote"
 
-#define VOLUME_STEP       CONFIG_RADIO_REMOTE_VOLUME_STEP
-#define DOUBLE_CLICK_MS   CONFIG_RADIO_REMOTE_DOUBLE_CLICK_MS
-#define REPEAT_DELAY_MS   450 /* hold time before the volume starts repeating */
-#define REPEAT_PERIOD_MS  150
+#define VOLUME_STEP      CONFIG_RADIO_REMOTE_VOLUME_STEP
+#define DOUBLE_CLICK_MS  CONFIG_RADIO_REMOTE_DOUBLE_CLICK_MS
+#define REPEAT_DELAY_MS  450 /* hold time before the volume starts repeating */
+#define REPEAT_PERIOD_MS 150
 
 typedef struct {
   hid_key_t key;

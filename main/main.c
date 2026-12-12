@@ -7,6 +7,7 @@
 
 #include "audio_output.h"
 #include "iot_board.h"
+#include "led_status.h"
 #include "radio_player.h"
 #include "remote_control.h"
 #include "wifi_manager.h"
@@ -31,6 +32,10 @@ static const char *TAG = "main";
 #if CONFIG_USB_HOST_VBUS_EN_GPIO >= 0 && \
     PIN_RESERVED(CONFIG_USB_HOST_VBUS_EN_GPIO)
 #error "USB_HOST_VBUS_EN_GPIO is a reserved pin (USB, flash/PSRAM, missing or UART)"
+#endif
+
+#if CONFIG_VU_LED_ENABLE && PIN_RESERVED(CONFIG_VU_LED_GPIO)
+#error "VU_LED_GPIO is a reserved pin (USB, flash/PSRAM, missing or UART)"
 #endif
 
 #define STATS_PERIOD_MS 5000
@@ -92,6 +97,12 @@ void app_main(void) {
   esp_err_t err = iot_board_init();
   if (err != ESP_OK) {
     ESP_LOGE(TAG, "Board init failed: %s", esp_err_to_name(err));
+  }
+
+  /* Status LED first so it shows amber from the very start. */
+  err = led_status_start();
+  if (err != ESP_OK) {
+    ESP_LOGE(TAG, "LED start failed: %s", esp_err_to_name(err));
   }
 
   /* Speaker buttons -> volume / pause / next station.  Registered before USB
