@@ -41,9 +41,15 @@ vu_led_config_t vu_led_config_from_kconfig(void) {
 #else
       .order = VU_LED_ORDER_GRB,
 #endif
+#ifdef CONFIG_VU_LED_BOOT_TEST
+      .boot_test = true,
+#else
+      .boot_test = false,
+#endif
       .brightness = CONFIG_VU_LED_BRIGHTNESS,
       .update_hz = CONFIG_VU_LED_UPDATE_HZ,
       .floor_db = (float)CONFIG_VU_LED_FLOOR_DB,
+      .ceil_db = (float)CONFIG_VU_LED_CEIL_DB,
       .fall_db = CONFIG_VU_LED_FALL_DB_X10 / 10.0f,
 #if defined(CONFIG_VU_LED_MODE_BAR)
       .mode = VU_LED_MODE_BAR,
@@ -65,6 +71,8 @@ vu_led_config_t vu_led_config_from_kconfig(void) {
       .reverse = false,
 #endif
       .color_idle = CONFIG_VU_LED_COLOR_IDLE,
+      .blink_ms = CONFIG_VU_LED_BLINK_MS,
+      .color_wifi = CONFIG_VU_LED_COLOR_WIFI,
       .color_connecting = CONFIG_VU_LED_COLOR_CONNECTING,
       .color_paused = CONFIG_VU_LED_COLOR_PAUSED,
       .color_playing = CONFIG_VU_LED_COLOR_PLAYING,
@@ -75,8 +83,9 @@ vu_led_config_t vu_led_config_from_kconfig(void) {
 }
 
 static bool valid(const vu_led_config_t *c) {
-  return c && c->update_hz >= 5 && c->update_hz <= 60 && c->floor_db < 0 &&
-         c->fall_db > 0;
+  return c && c->update_hz >= 5 && c->update_hz <= 60 &&
+         c->ceil_db > c->floor_db && c->ceil_db <= 0 && c->fall_db > 0 &&
+         c->blink_ms >= 50;
 }
 
 /* ---------- colour helpers ---------- */
@@ -154,6 +163,22 @@ static void draw_meter(const vu_led_config_t *c, float t) {
   }
 }
 
+/* Red, green, blue for 250 ms each: proves the data pin, the colour order and
+ * that the LED follows the frames.  Runs once in vu_led_init(). */
+static void boot_test(const vu_led_config_t *c) {
+  static const uint32_t colors[] = {0xFF0000, 0x00FF00, 0x0000FF};
+  static const char *const names[] = {"red", "green", "blue"};
+  for (int i = 0; i < 3; i++) {
+    ESP_LOGI(TAG, "LED boot test: %s", names[i]);
+    fill(c, colors[i], 1.0f);
+    flush();
+    vTaskDelay(pdMS_TO_TICKS(250));
+  }
+  fill(c, 0, 0.0f);
+  flush();
+  s_last_valid = false;
+}
+
 /* ---------- task ---------- */
 static void vu_task(void *arg) {
   (void)arg;
@@ -171,6 +196,13 @@ static void vu_task(void *arg) {
     if (st == VU_LED_IDLE) {
       shown = -INFINITY;
       fill(&c, c.color_idle, 1.0f);
+      flush();
+      continue;
+    }
+    if (st == VU_LED_WIFI_SETUP) { /* blink like Bluetooth pairing */
+      shown = -INFINITY;
+      bool on = (esp_timer_get_time() / 1000 / c.blink_ms) % 2 == 0;
+      fill(&c, c.color_wifi, on ? 1.0f : 0.0f);
       flush();
       continue;
     }
@@ -222,7 +254,7 @@ static void vu_task(void *arg) {
                        : -INFINITY;
     double held = shown - c.fall_db;
     shown = level > held ? level : held;
-    float t = (float)((shown - c.floor_db) / (0.0 - c.floor_db));
+    float t = (float)((shown - c.floor_db) / (c.ceil_db - c.floor_db));
     t = !(t > 0.0f) ? 0.0f : (t > 1.0f ? 1.0f : t);
     draw_meter(&c, t);
     flush();
@@ -266,6 +298,9 @@ esp_err_t vu_led_init(const vu_led_config_t *cfg) {
     return err;
   }
   led_strip_clear(s_strip);
+  if (cfg->boot_test) {
+    boot_test(&s_cfg);
+  }
   if (xTaskCreate(vu_task, "vu_led", 4096, NULL, 1, NULL) != pdPASS)
     return ESP_ERR_NO_MEM;
   ESP_LOGI(TAG, "%d LED(s) on GPIO %d, brightness %d, %d Hz", s_n, cfg->gpio,

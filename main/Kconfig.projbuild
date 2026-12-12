@@ -247,8 +247,16 @@ menu "Status LED / VU meter (WS2812B)"
 
     config VU_LED_FLOOR_DB
         int "Meter floor (dB, level shown as dark)"
-        default -50
+        default -45
         range -90 -10
+
+    config VU_LED_CEIL_DB
+        int "Meter ceiling (dB, level shown as full scale)"
+        default -6
+        range -30 0
+        help
+            Radio is heavily compressed, so its level stays within a few dB.
+            A ceiling below 0 dBFS makes the meter use its whole range.
 
     config VU_LED_FALL_DB_X10
         int "Meter fall speed (tenths of dB per update)"
@@ -286,6 +294,19 @@ menu "Status LED / VU meter (WS2812B)"
     config VU_LED_COLOR_IDLE
         hex "Idle colour (0xRRGGBB, 0 = off)"
         default 0x000000
+
+    config VU_LED_BOOT_TEST
+        bool "Flash red, green, blue at boot (wiring check)"
+        default y
+
+    config VU_LED_BLINK_MS
+        int "Wi-Fi setup blink half-period (ms)"
+        default 400
+        range 100 2000
+
+    config VU_LED_COLOR_WIFI
+        hex "No Wi-Fi / setup portal blink colour (0xRRGGBB, cyan)"
+        default 0x00FFFF
 
     config VU_LED_COLOR_CONNECTING
         hex "Connecting / buffering colour (0xRRGGBB, amber)"

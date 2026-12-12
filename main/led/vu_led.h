@@ -13,6 +13,7 @@ extern "C" {
 
 typedef enum {
   VU_LED_IDLE,       /* off */
+  VU_LED_WIFI_SETUP, /* no Wi-Fi / setup portal: blinks colour_wifi */
   VU_LED_CONNECTING, /* connecting / buffering: steady colour_connecting */
   VU_LED_PAUSED,     /* paused or stopped: steady colour_paused */
   VU_LED_PLAYING,    /* level meter */
@@ -39,15 +40,19 @@ typedef struct {
   uint16_t num_leds; /* 1..256 */
   vu_led_model_t model;
   vu_led_order_t order;
+  bool boot_test; /* flash red, green, blue once at init (wiring check) */
   /* behaviour: can be changed later with vu_led_apply_config() */
   uint8_t brightness; /* 0-255 maximum */
   uint8_t update_hz;  /* 5-60 meter refresh */
-  float floor_db;     /* level shown as dark, e.g. -50 */
+  float floor_db;     /* level shown as dark, e.g. -45 */
+  float ceil_db;      /* level shown as full scale, e.g. -6 */
   float fall_db;      /* max meter fall per update, e.g. 1.5 */
+  uint16_t blink_ms;  /* VU_LED_WIFI_SETUP blink half-period */
   vu_led_mode_t mode;
   vu_led_palette_t palette;
   bool reverse;              /* bar fills from the other end */
   uint32_t color_idle;       /* 0 = off */
+  uint32_t color_wifi;       /* VU_LED_WIFI_SETUP blink colour (cyan) */
   uint32_t color_connecting; /* connecting; also playing but no audio */
   uint32_t color_paused;     /* paused or stopped */
   uint32_t color_playing;    /* used by VU_LED_MODE_STEADY */
@@ -61,14 +66,18 @@ typedef struct {
       .num_leds = 1,                     \
       .model = VU_LED_MODEL_WS2812,      \
       .order = VU_LED_ORDER_GRB,         \
+      .boot_test = true,                 \
       .brightness = 96,                  \
       .update_hz = 30,                   \
-      .floor_db = -50.0f,                \
+      .floor_db = -45.0f,                \
+      .ceil_db = -6.0f,                  \
       .fall_db = 1.5f,                   \
+      .blink_ms = 400,                   \
       .mode = VU_LED_MODE_GRADIENT,      \
       .palette = VU_LED_PALETTE_RAINBOW, \
       .reverse = false,                  \
       .color_idle = 0x000000,            \
+      .color_wifi = 0x00FFFF,            \
       .color_connecting = 0xFFA000,      \
       .color_paused = 0xFF0000,          \
       .color_playing = 0x006010,         \
