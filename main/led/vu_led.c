@@ -17,38 +17,23 @@
 #include "led_core.h"
 #include "led_strip.h"
 
-#if (defined(CONFIG_VU_LED_PLAYING_VU) +                                       \
-     defined(CONFIG_VU_LED_PLAYING_STEADY) +                                   \
-     defined(CONFIG_VU_LED_PLAYING_OFF)) != 1
-#error "Set exactly one CONFIG_VU_LED_PLAYING_* option"
-#endif
-
-#if defined(CONFIG_VU_LED_PLAYING_VU)
-#define PLAYING_MODE LED_PLAYING_VU
-#elif defined(CONFIG_VU_LED_PLAYING_STEADY)
-#define PLAYING_MODE LED_PLAYING_STEADY
-#else
-#define PLAYING_MODE LED_PLAYING_OFF
-#endif
-
 #if CONFIG_VU_LED_GPIO < 0 || CONFIG_VU_LED_GPIO > 48
 #error "CONFIG_VU_LED_GPIO must be 0-48"
 #endif
 #if CONFIG_VU_LED_BRIGHTNESS < 0 || CONFIG_VU_LED_BRIGHTNESS > 255
 #error "CONFIG_VU_LED_BRIGHTNESS must be 0-255"
 #endif
-#if CONFIG_VU_LED_UPDATE_HZ < 5 || CONFIG_VU_LED_UPDATE_HZ > 60
-#error "CONFIG_VU_LED_UPDATE_HZ must be 5-60"
+#if CONFIG_VU_LED_BLINK_MS < 50 || CONFIG_VU_LED_BLINK_MS > 2000
+#error "CONFIG_VU_LED_BLINK_MS must be 50-2000"
 #endif
 
 #define TASK_STACK 4096
 #define TASK_PRIORITY 1
-#define TASK_CORE 0 /* away from the decoder (core 1) that feeds the meter */
+#define TASK_CORE 0
 #define RMT_RESOLUTION_HZ (10 * 1000 * 1000)
 
 static const char *TAG = "vu_led";
 
-static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
 static led_core_t s_core;
 static led_strip_handle_t s_strip;
 static TaskHandle_t s_task;
@@ -61,35 +46,21 @@ static int64_t now_us(void *arg) {
   return esp_timer_get_time();
 }
 
-static void lock(void *arg) { portENTER_CRITICAL((portMUX_TYPE *)arg); }
-
-static void unlock(void *arg) { portEXIT_CRITICAL((portMUX_TYPE *)arg); }
-
-static esp_err_t show(const led_color_t *color) {
-  esp_err_t err;
-  switch (color->kind) {
-  case LED_COLOR_RGB:
-    err = led_strip_set_pixel(s_strip, 0, color->r, color->g, color->b);
-    break;
-  case LED_COLOR_HSV:
-    err = led_strip_set_pixel_hsv(s_strip, 0, color->h, color->s, color->v);
-    break;
-  case LED_COLOR_OFF:
-  default:
+static esp_err_t show(const led_rgb_t *c) {
+  if (c->r == 0 && c->g == 0 && c->b == 0) {
     /* Clears the buffer and sends it. */
     return led_strip_clear(s_strip);
   }
+  esp_err_t err = led_strip_set_pixel(s_strip, 0, c->r, c->g, c->b);
   if (err != ESP_OK)
     return err;
   return led_strip_refresh(s_strip);
 }
 
 static TickType_t to_ticks(int64_t wait_us) {
-  if (wait_us == LED_CORE_WAIT_FOREVER)
-    return portMAX_DELAY;
   if (wait_us <= 0)
     return 1;
-  /* Rounded up, so that the task does not wake before the update is due. */
+  /* Rounded up, so that the task does not wake before the toggle is due. */
   int64_t ticks = (wait_us * configTICK_RATE_HZ + 999999) / 1000000;
   if (ticks < 1)
     ticks = 1;
@@ -100,17 +71,16 @@ static TickType_t to_ticks(int64_t wait_us) {
 
 static void led_task(void *arg) {
   (void)arg;
-  /* vu_led_init() has shown the first colour.  The first state (no Wi-Fi)
-   * blinks, so step at once to learn when the next toggle is due; waiting for
-   * a state change here would freeze the blink on its first phase. */
+  /* vu_led_init() has shown the first colour.  Every state blinks, so the
+   * task steps at once and then at every toggle; a state change wakes it. */
   int64_t wait_us = 0;
   for (;;) {
     ulTaskNotifyTake(pdTRUE, to_ticks(wait_us));
     if (!atomic_load(&s_running)) {
-      wait_us = LED_CORE_WAIT_FOREVER;
+      wait_us = 1000000;
       continue;
     }
-    led_color_t color;
+    led_rgb_t color;
     bool changed;
     wait_us = led_core_step(&s_core, &color, &changed);
     if (changed) {
@@ -118,7 +88,6 @@ static void led_task(void *arg) {
       if (err != ESP_OK) {
         ESP_LOGE(TAG, "LED write failed: %s", esp_err_to_name(err));
         atomic_store(&s_running, false);
-        wait_us = LED_CORE_WAIT_FOREVER;
       }
     }
   }
@@ -131,13 +100,9 @@ esp_err_t vu_led_init(void) {
 
   const led_core_config_t cfg = {
       .brightness = CONFIG_VU_LED_BRIGHTNESS,
-      .update_hz = CONFIG_VU_LED_UPDATE_HZ,
       .blink_ms = CONFIG_VU_LED_BLINK_MS,
-      .playing = PLAYING_MODE,
       .now_us = now_us,
-      .lock = lock,
-      .unlock = unlock,
-      .arg = &s_mux,
+      .arg = NULL,
   };
   if (!led_core_init(&s_core, &cfg)) {
     ESP_LOGE(TAG, "bad LED options");
@@ -166,8 +131,8 @@ esp_err_t vu_led_init(void) {
     return err;
   }
 
-  /* The first colour (NO_WIFI), at once. */
-  led_color_t color;
+  /* The first colour (red, NO_WIFI), at once. */
+  led_rgb_t color;
   bool changed;
   (void)led_core_step(&s_core, &color, &changed);
   err = show(&color);
@@ -187,14 +152,9 @@ esp_err_t vu_led_init(void) {
     return ESP_ERR_NO_MEM;
   }
 
-#if defined(CONFIG_VU_LED_PLAYING_VU)
-  ESP_LOGI(TAG, "WS2812 LED on GPIO %d, brightness %d, level meter %d Hz",
+  ESP_LOGI(TAG, "WS2812 LED on GPIO %d, brightness %d, blink %d ms",
            CONFIG_VU_LED_GPIO, CONFIG_VU_LED_BRIGHTNESS,
-           CONFIG_VU_LED_UPDATE_HZ);
-#else
-  ESP_LOGI(TAG, "WS2812 LED on GPIO %d, brightness %d", CONFIG_VU_LED_GPIO,
-           CONFIG_VU_LED_BRIGHTNESS);
-#endif
+           CONFIG_VU_LED_BLINK_MS);
   return ESP_OK;
 }
 
@@ -205,22 +165,10 @@ void vu_led_set_state(vu_led_state_t state) {
     xTaskNotifyGive(s_task);
 }
 
-void vu_led_feed(const int16_t *pcm, size_t frames, float gain) {
-  if (!atomic_load_explicit(&s_running, memory_order_relaxed))
-    return;
-  led_core_feed(&s_core, pcm, frames, gain);
-}
-
 #else /* !CONFIG_VU_LED_ENABLE */
 
 esp_err_t vu_led_init(void) { return ESP_OK; }
 
 void vu_led_set_state(vu_led_state_t state) { (void)state; }
-
-void vu_led_feed(const int16_t *pcm, size_t frames, float gain) {
-  (void)pcm;
-  (void)frames;
-  (void)gain;
-}
 
 #endif

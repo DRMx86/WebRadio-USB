@@ -1254,32 +1254,6 @@ int audio_output_get_volume_percent(void) {
   return s_volume_pct;
 }
 
-float audio_output_get_gain_db(void) {
-  int pct = s_volume_pct;
-  if (pct <= 0) {
-    return -INFINITY;
-  }
-  if (pct >= 100) {
-    return 0.0f;
-  }
-  float range_db = (float)SW_VOLUME_RANGE_DB;
-  if (s_hw_volume) {
-    /* Same window as volume_value(): the top VOLUME_RANGE_DB of the first
-     * Feature Unit that has a volume control, or all of a smaller range. */
-    for (int i = 0; i < s_fu_count; i++) {
-      const fu_vol_t *f = &s_fu_vol[i];
-      if (f->mode != 0) {
-        float r = (float)(f->max - f->min) / 256.0f;
-        if (r < range_db) {
-          range_db = r;
-        }
-        break;
-      }
-    }
-  }
-  return -range_db * (float)(100 - pct) / 100.0f;
-}
-
 void audio_output_flush(void) {
   s_primed = false;
   if (s_pcm) {

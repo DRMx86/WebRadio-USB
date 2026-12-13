@@ -37,9 +37,9 @@ main/
 │   ├── captive_dns.c/.h      # answers every A query with the AP address (captive portal)
 │   └── portal.html           # the single-file dark setup/volume page, embedded via EMBED_FILES
 ├── led/
-│   ├── led_status.c/.h       # status LED glue: polls Wi-Fi manager + player every 50 ms; level fed from radio_player write_paced()
-│   ├── led_core.c/.h         # LED rules without ESP-IDF (states, colours, level meter), ported from airplay2-esp32 components/led
-│   └── vu_led.c/.h           # the one WS2812B on GPIO38: led_strip (RMT) driver + LED task, ported from airplay2-esp32 components/led
+│   ├── led_status.c/.h       # status LED glue: polls Wi-Fi manager + player every 50 ms and sets the LED state
+│   ├── led_core.c/.h         # LED rules without ESP-IDF (state -> blinking colour, clock-based blink)
+│   └── vu_led.c/.h           # the one WS2812B on GPIO38: led_strip (RMT) driver + LED task
 ├── remote/
 │   └── remote_control.c/.h   # speaker buttons (USB HID media keys) -> volume / pause / double-click next station
 ├── radio/
@@ -74,7 +74,7 @@ components/
 - **Project name**: the CMake project is `webradio-usb-audio-n8r2`, so the app binary is `build/webradio-usb-audio-n8r2.bin` (used by the workflow and `merge-webradio-usb-audio-n8r2.bat`).
 - **N8R2 pins**: GPIO19/20 USB, GPIO43/44 UART0 log, GPIO22-32 missing/flash/PSRAM. `main.c` has `#error` guards for the button and VBUS GPIO options.
 
-- **Status LED**: `CONFIG_VU_LED_*` (menuconfig "Status LED / VU meter"), one WS2812B (GRB) on GPIO38. It must behave exactly like the LED of the airplay2-esp32 reference (`components/led`, `docs/led-spec.md`); do not add behaviour of our own (no auto-range, no extra colours, no boot test). `led_status_task` polls every 50 ms: Wi-Fi not connected or setup portal -> blinking cyan (`VU_LED_BLINK_MS` half-period); paused, or the stream not playing (connecting/stopped) -> steady red; streaming -> level meter. Steady colours are a base colour (one channel at 96) scaled `c * B / 255`, as in the reference. Meter, as in the reference: every `1/VU_LED_UPDATE_HZ` s (30 Hz) level `L = 10*log10(mean square / 32768^2)`, shown level `S = max(L, S_prev - 1.5 dB)`, `t = clamp((S + 50) / 50, 0, 1)`, value `round(B * t^2)`, hue `round(240 * (1 - t))` (blue quiet -> green -> red loud); no frame for 500 ms (or none since playing started) -> the paused red, `S` reset. The LED is written only when its colour changes. The level is metered after the volume, as in the reference (it meters the audio the speaker gets): `led_status_feed()` passes the gain from `audio_output_get_gain_db()` (the DAC's own volume or the digital gain, same -60 dB curve), so a low volume darkens the LED and 0 % turns it off; metering before the volume saturates a normal radio level at a constant bright yellow-green. The LED task starts with a step at once, because the first state (blinking cyan) needs its own wake-ups. State changes are logged as `LED state: ...`. The LED task is pinned to core 0, priority 1, 4 KiB stack in PSRAM.
+- **Status LED**: `CONFIG_VU_LED_*` (menuconfig "Status LED (WS2812B)"), one WS2812B (GRB) on GPIO38 that always blinks (lit `VU_LED_BLINK_MS`, dark `VU_LED_BLINK_MS`, from the clock). The colour is the state, set by `led_status_task` (polls every 50 ms): Wi-Fi not connected or setup portal -> red; Wi-Fi connected and paused, or the stream not playing (connecting/stopped) -> magenta; streaming -> cyan, whichever station plays. There is no level meter. A lit colour channel is `VU_LED_BRIGHTNESS`. The LED is written only when its colour changes. State changes are logged as `LED state: ...`. The LED task (driver ported from the airplay2-esp32 `components/led`) is pinned to core 0, priority 1, 4 KiB stack in PSRAM, and steps at every toggle (its first state blinks, so it must not wait for a state change).
 - **HID remote**: the USB host driver parses the speaker's HID report descriptor (`hid_media_keys.c`, Consumer page 0x0C) and `remote_control.c` maps the keys (volume +/-, play/pause, double click = next station).
 
 ## Code Quality

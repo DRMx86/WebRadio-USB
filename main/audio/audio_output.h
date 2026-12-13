@@ -67,14 +67,6 @@ void audio_output_set_volume_percent(int percent);
 int audio_output_get_volume_percent(void);
 
 /**
- * The gain the volume puts on the audio, in dB relative to full scale
- * (0 = unity, negative = quieter, -INFINITY when muted).  Same curve as
- * audio_output_set_volume_percent(), whether the DAC or a digital gain applies
- * it.  The status LED uses it so its level meter shows what the speaker gets.
- */
-float audio_output_get_gain_db(void);
-
-/**
  * Snapshot of buffer state and error counters.
  */
 void audio_output_get_stats(audio_output_stats_t *stats);

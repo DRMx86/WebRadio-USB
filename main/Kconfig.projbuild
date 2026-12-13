@@ -192,15 +192,15 @@ menu "Web Radio to USB DAC Audio"
 
 endmenu
 
-menu "Status LED / VU meter (WS2812B)"
+menu "Status LED (WS2812B)"
 
     config VU_LED_ENABLE
-        bool "Enable the status LED / VU meter"
+        bool "Enable the status LED"
         default y
         help
-            Same behaviour as the airplay2-esp32 LED: cyan blink = no Wi-Fi
-            or setup portal, red = paused or stopped, level meter while
-            playing.
+            One WS2812B that always blinks: red = no Wi-Fi connection or
+            setup portal, magenta = connected but paused or stopped, cyan =
+            a stream is playing.
 
     config VU_LED_GPIO
         int "WS2812 data GPIO"
@@ -212,36 +212,20 @@ menu "Status LED / VU meter (WS2812B)"
             GPIO19/20 (USB), GPIO43/44 (serial log) or GPIO22-32.
 
     config VU_LED_BRIGHTNESS
-        int "Maximum RGB brightness (0-255)"
+        int "LED brightness (0-255)"
         default 96
         range 0 255
         depends on VU_LED_ENABLE
-
-    config VU_LED_UPDATE_HZ
-        int "VU refresh rate (Hz)"
-        default 30
-        range 5 60
-        depends on VU_LED_ENABLE
         help
-            How often the level meter is computed and the LED written while
-            playing. About 30 Hz gives a smooth meter.
-
-    choice VU_LED_PLAYING_MODE
-        prompt "LED mode while playing"
-        default VU_LED_PLAYING_VU
-        depends on VU_LED_ENABLE
-        config VU_LED_PLAYING_VU
-            bool "VU / color music"
-        config VU_LED_PLAYING_STEADY
-            bool "Steady green"
-        config VU_LED_PLAYING_OFF
-            bool "Off"
-    endchoice
+            Level of each lit colour channel (red, cyan = green + blue,
+            magenta = red + blue).
 
     config VU_LED_BLINK_MS
-        int "No Wi-Fi / setup portal blink half-period (ms)"
+        int "Blink half-period (ms)"
         default 400
-        range 100 2000
+        range 50 2000
         depends on VU_LED_ENABLE
+        help
+            The LED is lit for this long, then dark for this long.
 
 endmenu
