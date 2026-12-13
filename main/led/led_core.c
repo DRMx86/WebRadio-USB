@@ -133,7 +133,8 @@ bool led_core_set_state(led_core_t *core, led_state_t state) {
   return true;
 }
 
-void led_core_feed(led_core_t *core, const int16_t *pcm, size_t stereo_frames) {
+void led_core_feed(led_core_t *core, const int16_t *pcm, size_t stereo_frames,
+                   float gain) {
   if (pcm == NULL || stereo_frames == 0 || stereo_frames > SIZE_MAX / 2)
     return;
   if (!atomic_load_explicit(&core->counting, memory_order_relaxed))
@@ -144,6 +145,10 @@ void led_core_feed(led_core_t *core, const int16_t *pcm, size_t stereo_frames) {
   for (size_t i = 0; i < n; i++) {
     int32_t s = pcm[i];
     sum += (uint32_t)(s * s);
+  }
+  if (gain != 1.0f) { /* the volume, as on the way to the speaker */
+    double g = gain > 0.0f ? (double)gain : 0.0;
+    sum = (uint64_t)((double)sum * g * g);
   }
   int64_t now = core->cfg.now_us(core->cfg.arg);
 

@@ -30,9 +30,11 @@ esp_err_t vu_led_init(void);
 void vu_led_set_state(vu_led_state_t state);
 
 /* The audio just handed to the USB output: interleaved 16-bit stereo, `frames`
- * frames.  Returns at once: a short spinlock at most, no log, no LED driver
- * call, no allocation. */
-void vu_led_feed(const int16_t *pcm, size_t frames);
+ * frames.  `gain` is the linear gain the volume puts on it afterwards (1.0 =
+ * none), so the meter shows the level the speaker gets, like the AirPlay LED
+ * that meters the audio after its volume.  Returns at once: a short spinlock
+ * at most, no log, no LED driver call, no allocation. */
+void vu_led_feed(const int16_t *pcm, size_t frames, float gain);
 
 #ifdef __cplusplus
 }

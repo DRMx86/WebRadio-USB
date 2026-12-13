@@ -100,8 +100,10 @@ static TickType_t to_ticks(int64_t wait_us) {
 
 static void led_task(void *arg) {
   (void)arg;
-  /* vu_led_init() has shown the first colour; wait for the next change. */
-  int64_t wait_us = LED_CORE_WAIT_FOREVER;
+  /* vu_led_init() has shown the first colour.  The first state (no Wi-Fi)
+   * blinks, so step at once to learn when the next toggle is due; waiting for
+   * a state change here would freeze the blink on its first phase. */
+  int64_t wait_us = 0;
   for (;;) {
     ulTaskNotifyTake(pdTRUE, to_ticks(wait_us));
     if (!atomic_load(&s_running)) {
@@ -203,10 +205,10 @@ void vu_led_set_state(vu_led_state_t state) {
     xTaskNotifyGive(s_task);
 }
 
-void vu_led_feed(const int16_t *pcm, size_t frames) {
+void vu_led_feed(const int16_t *pcm, size_t frames, float gain) {
   if (!atomic_load_explicit(&s_running, memory_order_relaxed))
     return;
-  led_core_feed(&s_core, pcm, frames);
+  led_core_feed(&s_core, pcm, frames, gain);
 }
 
 #else /* !CONFIG_VU_LED_ENABLE */
@@ -215,9 +217,10 @@ esp_err_t vu_led_init(void) { return ESP_OK; }
 
 void vu_led_set_state(vu_led_state_t state) { (void)state; }
 
-void vu_led_feed(const int16_t *pcm, size_t frames) {
+void vu_led_feed(const int16_t *pcm, size_t frames, float gain) {
   (void)pcm;
   (void)frames;
+  (void)gain;
 }
 
 #endif

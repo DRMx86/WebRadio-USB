@@ -98,8 +98,12 @@ bool led_core_set_state(led_core_t *core, led_state_t state);
 
 /* The audio path's part: counts the frames while playing in VU mode.  Never
  * waits for more than the short lock; reads exactly 2 * stereo_frames
- * samples (interleaved L, R). */
-void led_core_feed(led_core_t *core, const int16_t *pcm, size_t stereo_frames);
+ * samples (interleaved L, R).  gain is the linear gain that the volume puts
+ * on the audio after this point (1.0 = none, 0 = muted): the AirPlay LED
+ * meters the audio after its volume, so the meter shows what the speaker
+ * gets. */
+void led_core_feed(led_core_t *core, const int16_t *pcm, size_t stereo_frames,
+                   float gain);
 
 /* The task's part: works out what the LED shows now.  *out is the colour,
  * *changed tells whether it differs from the last one returned (the only

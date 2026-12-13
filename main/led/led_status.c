@@ -2,9 +2,12 @@
 
 #if CONFIG_VU_LED_ENABLE
 
+#include "audio_output.h"
 #include "radio_player.h"
 #include "vu_led.h"
 #include "wifi_manager.h"
+
+#include <math.h>
 
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -69,7 +72,12 @@ esp_err_t led_status_start(void) {
 }
 
 void led_status_feed(const int16_t *pcm, size_t frames) {
-  vu_led_feed(pcm, frames);
+  /* The AirPlay LED meters the audio after its volume (what the speaker
+   * gets).  Here the volume is applied after this point (the DAC's own volume
+   * or a digital gain), so pass its gain along. */
+  float db = audio_output_get_gain_db();
+  float gain = db <= -120.0f ? 0.0f : powf(10.0f, db / 20.0f);
+  vu_led_feed(pcm, frames, gain);
 }
 
 #else
