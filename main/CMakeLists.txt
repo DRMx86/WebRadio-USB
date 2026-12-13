@@ -7,6 +7,7 @@ set(SRC_FILES
     "audio/audio_output_usb_host.c"
     "audio/audio_resample.c"
     "audio/hid_media_keys.c"
+    "led/led_core.c"
     "led/led_status.c"
     "led/vu_led.c"
     "remote/remote_control.c"

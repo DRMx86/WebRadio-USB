@@ -99,7 +99,7 @@ void app_main(void) {
     ESP_LOGE(TAG, "Board init failed: %s", esp_err_to_name(err));
   }
 
-  /* Status LED first so it shows amber from the very start. */
+  /* Status LED first so it blinks cyan (no Wi-Fi yet) from the very start. */
   err = led_status_start();
   if (err != ESP_OK) {
     ESP_LOGE(TAG, "LED start failed: %s", esp_err_to_name(err));

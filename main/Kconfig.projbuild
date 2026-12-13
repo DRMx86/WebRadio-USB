@@ -198,153 +198,50 @@ menu "Status LED / VU meter (WS2812B)"
         bool "Enable the status LED / VU meter"
         default y
         help
-            amber = connecting / buffering, red = paused or stopped,
-            level meter while playing.
-
+            Same behaviour as the airplay2-esp32 LED: cyan blink = no Wi-Fi
+            or setup portal, red = paused or stopped, level meter while
+            playing.
 
     config VU_LED_GPIO
-        int "LED data GPIO"
+        int "WS2812 data GPIO"
         default 38
         range 0 48
+        depends on VU_LED_ENABLE
         help
             GPIO 38 is free on the ESP32-S3 N8R2 (quad PSRAM). Do not use
             GPIO19/20 (USB), GPIO43/44 (serial log) or GPIO22-32.
 
-    config VU_LED_NUM_LEDS
-        int "Number of LEDs"
-        default 1
-        range 1 256
-
-    choice VU_LED_MODEL
-        prompt "LED chip"
-        default VU_LED_MODEL_WS2812
-        config VU_LED_MODEL_WS2812
-            bool "WS2812 / WS2812B / NeoPixel"
-        config VU_LED_MODEL_SK6812
-            bool "SK6812 (RGB)"
-    endchoice
-
-    choice VU_LED_ORDER
-        prompt "Colour order"
-        default VU_LED_ORDER_GRB
-        help
-            If red and green look swapped, change this.
-        config VU_LED_ORDER_GRB
-            bool "GRB (most WS2812)"
-        config VU_LED_ORDER_RGB
-            bool "RGB"
-    endchoice
-
     config VU_LED_BRIGHTNESS
-        int "Max brightness (0-255)"
+        int "Maximum RGB brightness (0-255)"
         default 96
         range 0 255
+        depends on VU_LED_ENABLE
 
     config VU_LED_UPDATE_HZ
-        int "Meter refresh rate (Hz)"
-        default 50
-        range 5 50
-
-    config VU_LED_FLOOR_DB
-        int "Meter floor (dB, level shown as dark)"
-        default -45
-        range -90 -10
-
-    config VU_LED_CEIL_DB
-        int "Meter ceiling (dB, level shown as full scale)"
-        default -6
-        range -30 0
+        int "VU refresh rate (Hz)"
+        default 30
+        range 5 60
+        depends on VU_LED_ENABLE
         help
-            Radio is heavily compressed, so its level stays within a few dB.
-            A ceiling below 0 dBFS makes the meter use its whole range.
+            How often the level meter is computed and the LED written while
+            playing. About 30 Hz gives a smooth meter.
 
-    config VU_LED_FALL_DB_X10
-        int "Meter fall speed (tenths of dB per update)"
-        default 10
-        range 1 200
-        help
-            10 = 1.0 dB per update (50 dB/s at 50 Hz). Bigger = faster fall.
-
-    choice VU_LED_MODE
-        prompt "Mode while playing"
-        default VU_LED_MODE_GRADIENT
-        config VU_LED_MODE_GRADIENT
-            bool "Gradient: all LEDs one colour that follows the level"
-        config VU_LED_MODE_BAR
-            bool "Bar graph across the LEDs"
-        config VU_LED_MODE_STEADY
-            bool "Steady colour"
-        config VU_LED_MODE_OFF
+    choice VU_LED_PLAYING_MODE
+        prompt "LED mode while playing"
+        default VU_LED_PLAYING_VU
+        depends on VU_LED_ENABLE
+        config VU_LED_PLAYING_VU
+            bool "VU / color music"
+        config VU_LED_PLAYING_STEADY
+            bool "Steady green"
+        config VU_LED_PLAYING_OFF
             bool "Off"
     endchoice
 
-    config VU_LED_AUTO_RANGE
-        bool "Auto range (scale the meter to the recent peak)"
-        default y
-        help
-            Radio is compressed, so its level moves by only a few dB and a
-            fixed scale looks almost constant. Auto range follows the recent
-            peak, so the LED pulses with the music.
-
-    config VU_LED_AUTO_SPAN_DB
-        int "Auto range: dB below the peak that show as dark"
-        default 10
-        range 3 40
-        help
-            Smaller = more contrast (the LED pulses harder).
-
-    choice VU_LED_PALETTE
-        prompt "Meter palette"
-        default VU_LED_PALETTE_RAINBOW
-        config VU_LED_PALETTE_COOL
-            bool "Cool (violet -> blue -> cyan -> green; no red/amber)"
-        config VU_LED_PALETTE_RAINBOW
-            bool "Rainbow (blue -> green -> red)"
-        config VU_LED_PALETTE_TWO_COLOR
-            bool "Two colours (low -> high)"
-    endchoice
-
-    config VU_LED_REVERSE
-        bool "Reverse bar direction"
-        default n
-
-    config VU_LED_COLOR_IDLE
-        hex "Idle colour (0xRRGGBB, 0 = off)"
-        default 0x000000
-
-    config VU_LED_BOOT_TEST
-        bool "Flash red, green, blue at boot (wiring check)"
-        default y
-
     config VU_LED_BLINK_MS
-        int "Wi-Fi setup blink half-period (ms)"
+        int "No Wi-Fi / setup portal blink half-period (ms)"
         default 400
         range 100 2000
-
-    config VU_LED_COLOR_WIFI
-        hex "No Wi-Fi / setup portal blink colour (0xRRGGBB, cyan)"
-        default 0x00FFFF
-
-    config VU_LED_COLOR_CONNECTING
-        hex "Connecting / buffering colour (0xRRGGBB, amber)"
-        default 0xFFA000
-        help
-            Also shown while playing when no audio has arrived for 500 ms.
-
-    config VU_LED_COLOR_PAUSED
-        hex "Paused / stopped colour (0xRRGGBB, red)"
-        default 0xFF0000
-
-    config VU_LED_COLOR_PLAYING
-        hex "Steady playing colour (0xRRGGBB, steady mode)"
-        default 0x006010
-
-    config VU_LED_COLOR_LOW
-        hex "Two-colour palette: quiet colour (0xRRGGBB)"
-        default 0x00FF00
-
-    config VU_LED_COLOR_HIGH
-        hex "Two-colour palette: loud colour (0xRRGGBB)"
-        default 0xFF0000
+        depends on VU_LED_ENABLE
 
 endmenu

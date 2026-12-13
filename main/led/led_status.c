@@ -3,43 +3,39 @@
 #if CONFIG_VU_LED_ENABLE
 
 #include "radio_player.h"
-#include "wifi_manager.h"
 #include "vu_led.h"
+#include "wifi_manager.h"
 
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-#define TAG         "led_status"
-#define POLL_MS     100
-#define FEED_STEREO 2
+#define TAG "led_status"
+/* The LED shows a new state within 50 ms of the change. */
+#define POLL_MS 50
 
-/* Map the player state onto the LED state.  While "playing" the meter shows
- * the connecting colour until the first audio arrives (and again if the audio
- * stops for 500 ms), so a stream that is still buffering looks like
- * "connecting", not like silence. */
+/* Map the player and Wi-Fi state onto the LED state.  A stream that is not
+ * playing yet (connecting, buffering, dropped) is "stopped", and a playing LED
+ * that gets no audio shows the same red, so there is no separate colour for
+ * it. */
 static vu_led_state_t wanted_state(void) {
   if (wifi_manager_get_state() != WIFI_MANAGER_CONNECTED) {
-    return VU_LED_WIFI_SETUP; /* setup portal or no connection: cyan blink */
+    return VU_LED_NO_WIFI; /* setup portal or no connection: cyan blink */
   }
   if (radio_player_is_paused()) {
     return VU_LED_PAUSED;
   }
   radio_player_stats_t st;
   radio_player_get_stats(&st);
-  return st.streaming ? VU_LED_PLAYING : VU_LED_CONNECTING;
+  return st.streaming ? VU_LED_PLAYING : VU_LED_PAUSED;
 }
 
 static const char *state_name(vu_led_state_t s) {
   switch (s) {
-  case VU_LED_IDLE:
-    return "idle";
-  case VU_LED_WIFI_SETUP:
-    return "wifi (cyan blink)";
-  case VU_LED_CONNECTING:
-    return "connecting (amber)";
+  case VU_LED_NO_WIFI:
+    return "no Wi-Fi (cyan blink)";
   case VU_LED_PAUSED:
-    return "paused (red)";
+    return "paused/stopped (red)";
   case VU_LED_PLAYING:
     return "playing (meter)";
   }
@@ -48,26 +44,24 @@ static const char *state_name(vu_led_state_t s) {
 
 static void led_task(void *arg) {
   (void)arg;
-  vu_led_state_t last = VU_LED_IDLE;
+  vu_led_state_t last = VU_LED_NO_WIFI; /* what vu_led_init() shows */
   while (true) {
     vu_led_state_t want = wanted_state();
     if (want != last) {
       ESP_LOGI(TAG, "LED state: %s", state_name(want));
+      vu_led_set_state(want);
       last = want;
     }
-    vu_led_set_state(want);
     vTaskDelay(pdMS_TO_TICKS(POLL_MS));
   }
 }
 
 esp_err_t led_status_start(void) {
-  vu_led_config_t cfg = vu_led_config_from_kconfig();
-  esp_err_t err = vu_led_init(&cfg);
+  esp_err_t err = vu_led_init();
   if (err != ESP_OK) {
     ESP_LOGE(TAG, "LED init failed: %s", esp_err_to_name(err));
     return err;
   }
-  vu_led_set_state(VU_LED_WIFI_SETUP); /* nothing is connected yet */
   if (xTaskCreate(led_task, "led_status", 3072, NULL, 2, NULL) != pdPASS) {
     return ESP_ERR_NO_MEM;
   }
@@ -75,13 +69,11 @@ esp_err_t led_status_start(void) {
 }
 
 void led_status_feed(const int16_t *pcm, size_t frames) {
-  vu_led_feed_s16(pcm, frames * FEED_STEREO);
+  vu_led_feed(pcm, frames);
 }
 
 #else
 
-esp_err_t led_status_start(void) {
-  return ESP_OK;
-}
+esp_err_t led_status_start(void) { return ESP_OK; }
 
 #endif

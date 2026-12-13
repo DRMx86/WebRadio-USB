@@ -37,8 +37,9 @@ main/
 │   ├── captive_dns.c/.h      # answers every A query with the AP address (captive portal)
 │   └── portal.html           # the single-file dark setup/volume page, embedded via EMBED_FILES
 ├── led/
-│   ├── led_status.c/.h       # status LED glue: amber = connecting, red = paused/stopped, meter = playing; level fed from radio_player write_paced()
-│   └── vu_led.c/.h           # WS2812/SK6812 driver + level meter (espressif/led_strip, RMT); 1..256 LEDs, gradient or bar mode
+│   ├── led_status.c/.h       # status LED glue: polls Wi-Fi manager + player every 50 ms; level fed from radio_player write_paced()
+│   ├── led_core.c/.h         # LED rules without ESP-IDF (states, colours, level meter), ported from airplay2-esp32 components/led
+│   └── vu_led.c/.h           # the one WS2812B on GPIO38: led_strip (RMT) driver + LED task, ported from airplay2-esp32 components/led
 ├── remote/
 │   └── remote_control.c/.h   # speaker buttons (USB HID media keys) -> volume / pause / double-click next station
 ├── radio/
@@ -73,7 +74,7 @@ components/
 - **Project name**: the CMake project is `webradio-usb-audio-n8r2`, so the app binary is `build/webradio-usb-audio-n8r2.bin` (used by the workflow and `merge-webradio-usb-audio-n8r2.bat`).
 - **N8R2 pins**: GPIO19/20 USB, GPIO43/44 UART0 log, GPIO22-32 missing/flash/PSRAM. `main.c` has `#error` guards for the button and VBUS GPIO options.
 
-- **Status LED**: `CONFIG_VU_LED_*` (menuconfig "Status LED / VU meter"), default 1 WS2812B on GPIO38. `led_status_task` polls the player every 100 ms (Wi-Fi not connected or setup portal -> cyan blink, `is_paused` -> red, `streaming` -> meter, else amber); the meter shows amber until the first audio arrives and again after 500 ms without audio. The level is taken before the volume gain, so a low volume does not darken it. A boot self-test flashes red/green/blue once (`VU_LED_BOOT_TEST`) to check pin and colour order; state changes are logged as `LED state: ...`. The meter auto-ranges to the recent peak (`VU_LED_AUTO_RANGE`, `VU_LED_AUTO_SPAN_DB`) because radio is compressed to a few dB; the palette is the snippet's colour-changing rainbow (blue quiet -> green -> red loud); `VU_LED_PALETTE_COOL` is an alternative without red/amber. More LEDs: set `VU_LED_NUM_LEDS` and `VU_LED_MODE_BAR`.
+- **Status LED**: `CONFIG_VU_LED_*` (menuconfig "Status LED / VU meter"), one WS2812B (GRB) on GPIO38. It must behave exactly like the LED of the airplay2-esp32 reference (`components/led`, `docs/led-spec.md`); do not add behaviour of our own (no auto-range, no extra colours, no boot test). `led_status_task` polls every 50 ms: Wi-Fi not connected or setup portal -> blinking cyan (`VU_LED_BLINK_MS` half-period); paused, or the stream not playing (connecting/stopped) -> steady red; streaming -> level meter. Steady colours are a base colour (one channel at 96) scaled `c * B / 255`, as in the reference. Meter, as in the reference: every `1/VU_LED_UPDATE_HZ` s (30 Hz) level `L = 10*log10(mean square / 32768^2)`, shown level `S = max(L, S_prev - 1.5 dB)`, `t = clamp((S + 50) / 50, 0, 1)`, value `round(B * t^2)`, hue `round(240 * (1 - t))` (blue quiet -> green -> red loud); no frame for 500 ms (or none since playing started) -> the paused red, `S` reset. The LED is written only when its colour changes. The level is taken before the volume gain, so a low volume does not darken it. State changes are logged as `LED state: ...`. The LED task is pinned to core 0, priority 1, 4 KiB stack in PSRAM.
 - **HID remote**: the USB host driver parses the speaker's HID report descriptor (`hid_media_keys.c`, Consumer page 0x0C) and `remote_control.c` maps the keys (volume +/-, play/pause, double click = next station).
 
 ## Code Quality
